@@ -1,0 +1,57 @@
+
+:root{color-scheme:light;--ink:#17283a;--muted:#526677;--line:#dee7ed;--page:#eff4f7;--paper:#fff;--navy:#122637;--accent:#086455;--accent-soft:#dff4ed;--radius:16px;font-family:Inter,"Segoe UI",Arial,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font-size:15px;line-height:1.5}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+:focus-visible{outline:3px solid #34998a;outline-offset:3px}
+.topbar{background:var(--navy);color:white}
+.topbar>div,main,footer{width:min(1200px,calc(100% - 56px));margin:auto}
+.topbar>div{display:flex;gap:32px;align-items:center;min-height:74px}
+.brand{color:#fff;display:flex;gap:10px;align-items:center;font-size:19px;font-weight:750;white-space:nowrap}
+.brand span{display:grid;place-items:center;border-radius:10px;background:#a7ebd5;color:#164c43;width:37px;height:37px;font-size:13px;letter-spacing:.04em}
+nav{display:flex;gap:7px;flex:1;flex-wrap:wrap}
+nav a{color:#d9e5ec;border-radius:8px;white-space:nowrap;padding:8px 11px;font-size:14px}
+nav a[aria-current]{background:#2a4152;color:white}
+.account{display:flex;align-items:center;gap:13px;margin-left:auto;white-space:nowrap;font-size:13px}
+.account small{color:#c5d7e4}
+button,.button{border:1px solid transparent;border-radius:9px;background:var(--accent);color:#fff;min-height:40px;padding:9px 15px;font:inherit;font-weight:650;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+button:hover,.primary:hover{background:#075347;text-decoration:none}.button.secondary{background:#fff;color:#234252;border-color:#cad7df}.button.text{background:none;border:0;min-height:0;color:var(--accent);padding:0;justify-content:start}
+.logout button{background:transparent;border-color:#577080;padding:4px 9px;min-height:33px}
+main{padding:46px 0 40px;min-height:calc(100vh - 150px)}
+h1,h2,p{margin-top:0}h1{font-size:clamp(28px,4vw,42px);line-height:1.13;letter-spacing:-.045em;margin-bottom:9px}
+h2{font-size:18px;letter-spacing:-.02em;margin-bottom:0}
+.heading{display:flex;justify-content:space-between;gap:16px;align-items:center;margin-bottom:25px}
+.heading p,.muted,small{color:var(--muted)} .heading p{margin:0} small{display:block;font-size:12px}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:21px 24px;margin-bottom:17px;min-width:0}
+.panel>header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:13px;margin-bottom:19px}
+.stats a{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 20px;color:var(--ink)}
+.stats a:hover{border-color:#6bafa0;text-decoration:none}.stats span{font-weight:650;color:var(--muted)}
+.stats strong{display:block;font-size:34px;letter-spacing:-.04em;margin-top:2px}
+.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;text-align:left}
+th{font-weight:650;color:var(--muted);background:#f2f6f8;font-size:12px;white-space:nowrap}
+th,td{padding:11px 12px;border-bottom:1px solid #e9eff2;vertical-align:middle}
+tr:last-child td{border-bottom:0}td:first-child{white-space:nowrap}td small{white-space:nowrap}
+.badge{display:inline-flex;align-items:center;border-radius:999px;padding:3px 8px;background:#edf1f5;color:#344c5e;font-weight:650;font-size:12px;white-space:nowrap}
+.badge[data-value="Yeni"],.badge[data-value="Atandı"],.badge[data-value="İşlemde"]{background:#e5f0fe;color:#234e77}
+.badge[data-value="Yüksek"],.badge[data-value="Çözüm onayında"],.badge[data-value="Bekliyor"],.badge[data-value="Değişti"]{background:#fff0d4;color:#71470b}
+.badge[data-value="Acil"],.badge[data-value="Yeniden açıldı"],.badge[data-value="Hasarlı"]{background:#ffe8e6;color:#972e34}
+.badge[data-value="Kapalı"],.badge[data-value="İyi"],.badge[data-value="Aktif"],.badge[data-value="Yanıtlandı"]{background:var(--accent-soft);color:#145c4d}
+.split,.login-layout{display:grid;grid-template-columns:1.55fr 1fr;gap:20px;align-items:start}
+.login-layout{margin:5vh auto 0;max-width:1000px;align-items:stretch}
+.login-hero{border-radius:20px;background:radial-gradient(ellipse at 100% 100%,#278571 0,transparent 70%),var(--navy);padding:clamp(30px,7vw,75px);color:#fff;display:flex;flex-direction:column;justify-content:center}
+.login-hero h1{font-size:clamp(36px,5vw,59px);max-width:11ch}
+.login-hero p{color:#e1f1ed;max-width:32ch;margin-bottom:0}
+.login-hero .overline{font-weight:750;font-size:11px;letter-spacing:.14em;color:#a8e8d5;margin-bottom:18px}
+.login-layout .panel{padding:30px;margin:0}
+.stack{display:grid;gap:12px;max-width:600px}.stack button{justify-self:start}.stack p{margin:0}.stack+.stack,form+form{margin-top:14px}
+label{display:grid;gap:5px;font-weight:650}input,select,textarea{width:100%;min-height:41px;border:1px solid #c6d4df;border-radius:8px;background:white;color:var(--ink);padding:8px 10px;font:inherit;font-weight:400}
+input[type=file]{padding:5px}textarea{resize:vertical}.filters{display:flex;align-items:end;gap:10px;margin-bottom:12px}
+.flash,.empty{border-radius:10px;padding:12px 15px;margin:0 0 15px}.flash{color:#104c42;background:#d8f0e8;border:1px solid #a9d8c9}.empty{background:#f4f7f9;color:var(--muted);margin:0}
+.timeline,.objection{padding:10px 0;border-bottom:1px solid var(--line)}.objection:last-child,.timeline:last-child{border:0}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:5px 22px}dt{color:var(--muted)}dd{margin:0}.pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.photo{display:block;max-width:min(100%,550px);max-height:440px;object-fit:contain;border-radius:8px}.qr{width:191px;height:191px;image-rendering:pixelated}
+footer{color:var(--muted);border-top:1px solid #d7e2e9;padding:18px 0 26px;font-size:13px}footer span{padding:0 4px}
+@media(max-width:900px){.topbar>div{flex-wrap:wrap;gap:10px 16px;padding:13px 0}.topbar nav{order:3;flex-basis:100%}}
+@media(max-width:650px){.topbar>div,main,footer{width:calc(100% - 26px)}main{padding-top:28px}.stats{grid-template-columns:repeat(2,1fr)}.stats a{padding:10px 13px}.stats strong{font-size:27px}.panel{padding:15px}.split,.login-layout{grid-template-columns:1fr}.heading{align-items:flex-start;flex-wrap:wrap}.login-layout{margin-top:0}.account small{display:none}nav a{padding:6px 7px}.login-hero{padding:27px}.login-hero h1{max-width:16ch}}
