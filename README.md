@@ -14,6 +14,10 @@ Python 3.10 veya üstü yeterlidir. Windows PowerShell'de ZIP'i açıp bu klasö
 
 Tarayıcıda **http://127.0.0.1:8000** adresini açın. Komut ilk açılışta örnek verileri data/yurtbakim.sqlite3 dosyasına ekler. Sonraki açılışlarda yaptığınız işlemler korunur. Fotoğraf ve QR için requirements.txt bağımlılıkları kullanılır. Sunucu, ağ erişimi ve ayrı bir veritabanı kurulumu gerektirmeden yerelde çalışır. Python paketlerinin ilk kurulumu için paket kaynağına erişim gerekebilir.
 
+**Yeni bildirim:** Öğrenci yalnızca bağlı olduğu binanın kayıtlı odaları ve ortak alanlarından seçim yapabilir. Demirbaş seçimi konuma göre filtrelenir. Diğer odaların teslim tutanaklarına veya ayrıntılı demirbaş kayıtlarına erişim izinleri değişmez.
+
+İlk çalıştırmada veya mevcut veritabanının ilk güncellenmesinde örnek odalar, ortak alanlar ve demirbaşlar eklenir. Önceki bildirimler, kullanıcılar, envanter durumları ve teslim sürümleri korunur. Yeni demirbaşlar geçmiş teslim tutanaklarına geriye dönük eklenmez.
+
 ## 2. Demo hesapları
 
 Bütün hesapların parolası **YurtDemo!2026**. Yönetici ve işletmeci girişlerinde ikinci doğrulama alanını doldurun. Uygulama çalışırken başka bir PowerShell açıp proje klasöründe ilgili komutu girin. Kod yaklaşık 30 saniyede değişir ve her kod bir defa kullanılabilir.

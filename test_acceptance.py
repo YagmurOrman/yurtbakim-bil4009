@@ -92,7 +92,7 @@ class Acceptance(unittest.TestCase):
         tech = self.browser("teknisyen")
         data = dict(place=1,asset=1,category="Mobilya",description="Çekmece takılıyor",request_key="acceptance-1")
         self.assert_status(student.form("/bildir",**{**data,"description":""}),400)
-        self.assert_status(student.form("/bildir",**{**data,"place":2,"asset":""}),403)
+        self.assert_status(student.form("/bildir",**{**data,"place":5,"asset":""}),404)
         self.assert_status(student.form("/bildir",**{**data,"csrf":"invalid"}),403)
         first = student.form("/bildir",**data)
         self.assertTrue(first[1].startswith("/bildirim/4?"))
@@ -116,6 +116,63 @@ class Acceptance(unittest.TestCase):
         body = student.request("GET","/bildirim/4")[2].decode()
         for text in ("Kapalı","Doğrulandı","Yeniden açıldı","Ray yeniden takıldı"):
             self.assertIn(text,body)
+
+    def test_registered_report_location_and_expanded_inventory(self):
+        student = self.browser("ogrenci")
+        manager = self.browser("mudur")
+        status,_,raw = student.request("GET","/bildir")
+        self.assertEqual(status,200)
+        page = raw.decode()
+        self.assertNotIn('name="custom_place"',page)
+        self.assertNotIn('Başka konum',page)
+        self.assertIn('<optgroup label="Odalar">',page)
+        self.assertIn('<optgroup label="Ortak alanlar">',page)
+        for text in ("Oda 101", "Oda 205", "Oda 302", "Yemekhane", "Ortak banyo ve WC", "Yatak", "Gardırop", "Klima", "Kurutma makinesi"):
+            self.assertIn(text,page)
+        self.assertNotIn("DB-108-Y01",page)
+        self.assertNotIn("UB-101-Y01",page)
+        with closing(app.connect()) as db:
+            asset = db.execute("SELECT id FROM assets WHERE code='KB-205-Y01'").fetchone()[0]
+            room = db.execute("SELECT id FROM places WHERE name='Oda 302' AND building=1").fetchone()[0]
+            self.assertEqual(db.execute("SELECT count(*) FROM places WHERE building=1").fetchone()[0],23)
+            self.assertEqual(db.execute("SELECT count(*) FROM places").fetchone()[0],60)
+        data = dict(place=2,asset=asset,category="Mobilya",description="Yatak arızalı",request_key="registered-location")
+        self.assert_status(student.form("/bildir",**{**data,"place":"custom"}),400)
+        self.assert_status(student.form("/bildir",**{**data,"place":5,"asset":""}),404)
+        self.assert_status(student.form("/bildir",**{**data,"asset":1}),400)
+        self.assert_status(student.upload("/bildir","photo","",b"",**data),303)
+        self.assert_status(student.form("/bildir",**data),303)
+        self.assertIn("Oda 205",student.request("GET","/")[2].decode())
+        self.assertIn("Oda 205",student.request("GET","/bildirim/4")[2].decode())
+        self.assertIn("Oda 205",manager.request("GET","/")[2].decode())
+        self.assertIn("Oda 205",manager.request("GET","/aktar?tur=isler")[2].decode("utf-8-sig"))
+        self.assert_status(student.request("GET",f"/esya/{asset}"),404)
+        self.assert_status(student.form("/bildir",**{**data,"place":room,"asset":"","request_key":"new-room"}),303)
+        with closing(app.connect()) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM reports WHERE request_key='registered-location'").fetchone()[0],1)
+        with closing(http.client.HTTPConnection("127.0.0.1",self.server.server_port,timeout=8)) as connection:
+            connection.request("GET","/giris")
+            response = connection.getresponse()
+            self.assertIn("connect-src 'self'",response.getheader("Content-Security-Policy"))
+            response.read()
+
+    def test_existing_database_upgrade_preserves_data(self):
+        with closing(app.connect()) as db, db:
+            db.execute("DELETE FROM assets WHERE id>6")
+            db.execute("DELETE FROM places WHERE id>7")
+            db.execute("ALTER TABLE jobs DROP COLUMN custom_place")
+            db.execute("PRAGMA user_version=0")
+            db.execute("UPDATE assets SET condition='Hasarlı' WHERE id=1")
+        app.install()
+        app.install()
+        with closing(app.connect()) as db:
+            self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0],2)
+            self.assertEqual(db.execute("SELECT count(*) FROM reports").fetchone()[0],3)
+            self.assertEqual(db.execute("SELECT count(*) FROM snapshots").fetchone()[0],3)
+            self.assertEqual(db.execute("SELECT condition FROM assets WHERE id=1").fetchone()[0],"Hasarlı")
+            self.assertEqual(db.execute("SELECT count(*) FROM assets").fetchone()[0],298)
+            self.assertEqual(db.execute("SELECT count(*) FROM places").fetchone()[0],60)
+            self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(),[])
 
     def test_merge_and_cancel(self):
         student = self.browser("ogrenci")
@@ -159,15 +216,15 @@ class Acceptance(unittest.TestCase):
         self.assertNotIn("Ufuk Bina",ops)
         self.assert_status(other.request("GET","/is/1"),404)
         self.assert_status(operator.form("/esya/durum",asset=1,condition="Hasarlı",quantity=1,reason="Yetki testi"),403)
-        partial = b"kat,konum,ortak\n3,Oda 302,0\n3,Oda 303,9\n"
+        partial = b"kat,konum,ortak\n3,Oda 399,0\n3,Oda 398,9\n"
         self.assert_status(manager.upload("/envanter/yukle","file","odalar.csv",partial,kind="Oda",source="Deneme"),400)
-        self.assertNotIn("Oda 302",manager.request("GET","/envanter")[2].decode())
-        valid = b"kat,konum,ortak\n3,Oda 302,0\n"
+        self.assertNotIn("Oda 399",manager.request("GET","/envanter")[2].decode())
+        valid = b"kat,konum,ortak\n3,Oda 399,0\n"
         self.assert_status(manager.upload("/envanter/yukle","file","odalar.csv",valid,kind="Oda",source="Liste A"),303)
-        asset = "kat,konum,kod,ad,adet,durum,takip\n3,Oda 302,KB-302-P01,Perde,2,İyi,Adet\n".encode()
+        asset = "kat,konum,kod,ad,adet,durum,takip\n3,Oda 399,KB-399-P01,Perde,2,İyi,Adet\n".encode()
         self.assert_status(manager.upload("/envanter/yukle","file","esya.csv",asset,kind="Demirbaş",source="Liste B"),303)
-        self.assertIn("KB-302-P01",manager.request("GET","/aktar?tur=esya")[2].decode("utf-8-sig"))
-        self.assertNotIn("KB-302-P01",other.request("GET","/aktar?tur=esya")[2].decode("utf-8-sig"))
+        self.assertIn("KB-399-P01",manager.request("GET","/aktar?tur=esya")[2].decode("utf-8-sig"))
+        self.assertNotIn("KB-399-P01",other.request("GET","/aktar?tur=esya")[2].decode("utf-8-sig"))
         status,_,raw = manager.request("GET","/qr/1")
         self.assertEqual(status,200,raw[:200])
         self.assertTrue(raw.startswith(b"\x89PNG"))
@@ -175,7 +232,7 @@ class Acceptance(unittest.TestCase):
         app.backup(backup)
         with closing(app.sqlite3.connect(backup)) as restored:
             self.assertEqual(restored.execute("PRAGMA foreign_key_check").fetchall(),[])
-            self.assertEqual(restored.execute("SELECT count(*) FROM assets WHERE code='KB-302-P01'").fetchone()[0],1)
+            self.assertEqual(restored.execute("SELECT count(*) FROM assets WHERE code='KB-399-P01'").fetchone()[0],1)
 
     def test_photo_and_mfa(self):
         from PIL import Image

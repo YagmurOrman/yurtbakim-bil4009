@@ -31,7 +31,7 @@ Müdür devam eden işi gerekçeyle iptal edebilir veya aynı konumdaki başka b
 
 | Gereksinim | Beklenen davranış | Kabul kanıtı |
 |---|---|---|
-| FR01 · Öğrenci bildirimi | Zorunlu alanlar doğrulanır, kendi oda ve ortak alanı seçilir, benzersiz BLD no gösterilir. Aynı tekrar anahtarı tek kayıt oluşturur. | Oluşturma, eksik açıklama, kapsam dışı oda, CSRF ve tekrar gönderim testi |
+| FR01 · Öğrenci bildirimi | Zorunlu alanlar doğrulanır, kendi binasındaki kayıtlı oda veya ortak alan seçilir, benzersiz BLD no gösterilir. Aynı tekrar anahtarı tek kayıt oluşturur. | Oluşturma, eksik açıklama, kapsam dışı bina, CSRF ve tekrar gönderim testi |
 | FR02 · Atama ve kayıt geçmişi | Müdür kendi binasının teknisyenini atar. Öncelik ve durum işlemleri kayda gider. İptal gerekçesi ve mükerrerde ana iş gerekir. | Yetkisiz atama, yanlış ana iş, geçerli atama, iptal ve birleştirme testi |
 | FR03 · Teknik çözüm | Teknisyen yalnızca atanan işe erişir. Çözüm özeti gerekir. Öğrenci doğrular veya gerekçeyle yeniden açar. | Bekleme nedeni, çözüm özeti, yeniden açma ve kapanış testi |
 | FR04 · Sürümlü teslim | Giriş ve çıkış karşılaştırılır. Düzeltme ayrı sürüm olur. Öğrenci sürüme itiraz eder, müdür yanıtlar. | Önceki sürümü görüntüleme, itiraz, yanıt ve oda değişimi testi |

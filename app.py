@@ -30,7 +30,7 @@ PRIORITIES = ("Düşük", "Normal", "Yüksek", "Acil")
 FINAL = ("Kapalı", "İptal", "Mükerrer")
 DEMO_PASSWORD = "YurtDemo!2026"
 LIMIT = 4_000_000
-JOB_QUERY = """SELECT j.*, p.name place_name, p.floor, p.building, b.name building_name,
+JOB_QUERY = """SELECT j.*, COALESCE(NULLIF(j.custom_place, ''),p.name) place_name, p.floor, p.building, b.name building_name,
     f.org, f.name facility_name, a.name asset_name, a.code asset_code, u.name tech_name
     FROM jobs j JOIN places p ON p.id=j.place JOIN buildings b ON b.id=p.building
     JOIN facilities f ON f.id=b.facility LEFT JOIN assets a ON a.id=j.asset LEFT JOIN users u ON u.id=j.tech"""
@@ -68,7 +68,7 @@ def totp(secret, step=None):
     return f"{(int.from_bytes(value[offset:offset+4], 'big') & 0x7fffffff) % 1000000:06d}"
 
 
-def install():
+def install_demo():
     DB.parent.mkdir(parents=True, exist_ok=True)
     if DB.exists():
         return
@@ -87,6 +87,100 @@ def install():
             db.execute("INSERT INTO users(id,org,building,room,name,email,password,role,mfa) VALUES(?,?,?,?,?,?,?,?,?)",
                        (uid,org,building,room,name,email+"@demo.test",password_hash(DEMO_PASSWORD),role,secret))
         db.executescript((ROOT / "demo.sql").read_text(encoding="utf-8"))
+
+
+# Version 1 preserves existing reports, users, snapshots and inventory.
+# New entries are sample inventory, not changes to historical delivery snapshots.
+def migrate():
+    extra_assets = (
+        (1, "KB-204-Y01", "Yatak", 1, "Tekil"),
+        (1, "KB-204-D01", "Gardırop", 1, "Tekil"),
+        (1, "KB-204-L01", "Tavan lambası", 1, "Tekil"),
+        (1, "KB-204-R01", "Radyatör", 1, "Tekil"),
+        (1, "KB-204-PZ01", "Priz", 3, "Adet"),
+        (1, "KB-204-A01", "Ayna", 1, "Tekil"),
+        (1, "KB-204-KP01", "Kapı kilidi", 1, "Tekil"),
+        (1, "KB-204-RA01", "Raf", 2, "Adet"),
+        (2, "KB-205-Y01", "Yatak", 1, "Tekil"),
+        (2, "KB-205-D01", "Gardırop", 1, "Tekil"),
+        (2, "KB-205-M01", "Çalışma masası", 1, "Tekil"),
+        (2, "KB-205-K01", "Çalışma koltuğu", 1, "Tekil"),
+        (2, "KB-205-P01", "Perde", 2, "Adet"),
+        (2, "KB-205-L01", "Tavan lambası", 1, "Tekil"),
+        (3, "KB-CH-K01", "Kurutma makinesi", 1, "Tekil"),
+        (3, "KB-CH-L01", "Lavabo", 2, "Adet"),
+        (3, "KB-CH-PZ01", "Priz", 4, "Adet"),
+        (4, "KB-ET-M01", "Çalışma masası", 4, "Adet"),
+        (4, "KB-ET-S01", "Sandalye", 12, "Adet"),
+        (4, "KB-ET-K01", "Klima", 1, "Tekil"),
+        (4, "KB-ET-L01", "Tavan lambası", 4, "Adet"),
+        (5, "DB-108-Y01", "Yatak", 1, "Tekil"),
+        (5, "DB-108-M01", "Çalışma masası", 1, "Tekil"),
+        (5, "DB-108-K01", "Çalışma koltuğu", 1, "Tekil"),
+        (5, "DB-108-L01", "Tavan lambası", 1, "Tekil"),
+        (6, "DB-MT-B01", "Buzdolabı", 1, "Tekil"),
+        (6, "DB-MT-O01", "Ocak", 1, "Tekil"),
+        (6, "DB-MT-L01", "Lavabo", 2, "Adet"),
+        (7, "UB-101-Y01", "Yatak", 1, "Tekil"),
+        (7, "UB-101-D01", "Gardırop", 1, "Tekil"),
+        (7, "UB-101-L01", "Tavan lambası", 1, "Tekil"),
+    )
+    with closing(connect()) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        version = db.execute("PRAGMA user_version").fetchone()[0]
+        if version >= 2:
+            return
+        if "custom_place" not in {r["name"] for r in db.execute("PRAGMA table_info(jobs)")}:
+            db.execute("ALTER TABLE jobs ADD COLUMN custom_place TEXT NOT NULL DEFAULT ''")
+        if version < 1:
+            for place_id, code, name, quantity, mode in extra_assets:
+                db.execute("""INSERT OR IGNORE INTO assets(org,place,code,name,quantity,condition,mode)
+                    SELECT f.org,p.id,?,?,?,'İyi',? FROM places p
+                    JOIN buildings b ON b.id=p.building JOIN facilities f ON f.id=b.facility
+                    WHERE p.id=?""", (code,name,quantity,mode,place_id))
+        # Registered demo rooms and shared spaces are used for location selection.
+        # Only newly added locations receive the corresponding sample fixtures.
+        demo_rooms = (
+            (1, "KB", (101,102,103,201,202,203,206,207,208,301,302,303)),
+            (2, "DB", (101,102,103,104,105,106,107,109,201,202)),
+            (3, "UB", (102,103,104,105,201,202,203)),
+        )
+        room_items = (
+            ("Y01","Yatak",1,"Tekil"), ("D01","Gardırop",1,"Tekil"),
+            ("M01","Çalışma masası",1,"Tekil"), ("K01","Çalışma koltuğu",1,"Tekil"),
+            ("P01","Perde",2,"Adet"), ("L01","Tavan lambası",1,"Tekil"),
+            ("PZ01","Priz",3,"Adet"),
+        )
+        common_places = (
+            ("Zemin","Giriş ve resepsiyon","GR", (("L01","Tavan lambası",3,"Adet"),("KP01","Giriş kapısı",1,"Tekil"))),
+            ("Zemin","Yemekhane","YM", (("M01","Yemek masası",8,"Adet"),("S01","Sandalye",32,"Adet"),("K01","Klima",1,"Tekil"))),
+            ("Zemin","Mutfak","MT", (("B01","Buzdolabı",1,"Tekil"),("O01","Ocak",1,"Tekil"),("L01","Lavabo",2,"Adet"))),
+            ("Zemin","Çamaşırhane","CH", (("M01","Çamaşır makinesi",2,"Adet"),("K01","Kurutma makinesi",1,"Tekil"))),
+            ("1","Etüt salonu","ET", (("M01","Çalışma masası",6,"Adet"),("S01","Sandalye",12,"Adet"),("K01","Klima",1,"Tekil"))),
+            ("1","Dinlenme salonu","DS", (("TV01","Televizyon",1,"Tekil"),("K01","Koltuk",4,"Adet"))),
+            ("1","1. kat koridoru","KR1", (("L01","Tavan lambası",6,"Adet"),("R01","Radyatör",2,"Adet"))),
+            ("2","2. kat koridoru","KR2", (("L01","Tavan lambası",6,"Adet"),("R01","Radyatör",2,"Adet"))),
+            ("2","Ortak banyo ve WC","BY", (("L01","Lavabo",3,"Adet"),("D01","Duş",3,"Adet"),("W01","Klozet",3,"Adet"))),
+        )
+        for building, prefix, rooms in demo_rooms:
+            org = db.execute("SELECT f.org FROM buildings b JOIN facilities f ON f.id=b.facility WHERE b.id=?", (building,)).fetchone()
+            if not org:
+                continue
+            locations = [(str(n//100),f"Oda {n}",str(n),0,room_items) for n in rooms]
+            locations += [(floor,name,code,1,items) for floor,name,code,items in common_places]
+            for floor, name, code, common, items in locations:
+                row = db.execute("INSERT OR IGNORE INTO places(building,floor,name,common) VALUES(?,?,?,?)",(building,floor,name,common))
+                if row.rowcount != 1:
+                    continue
+                for suffix, item, quantity, mode in items:
+                    db.execute("INSERT OR IGNORE INTO assets(org,place,code,name,quantity,condition,mode) VALUES(?,?,?,?,?,'İyi',?)",
+                               (org[0],row.lastrowid,f"{prefix}-{code}-{suffix}",item,quantity,mode))
+        db.execute("PRAGMA user_version=2")
+
+
+def install():
+    install_demo()
+    migrate()
 
 
 def esc(value):
@@ -193,7 +287,7 @@ class Web(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
-        self.send_header("Content-Security-Policy", "default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+        self.send_header("Content-Security-Policy", "default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
         for name, value in headers:
             self.send_header(name, value)
         self.end_headers()
@@ -422,7 +516,7 @@ class Web(BaseHTTPRequestHandler):
     def dashboard(self):
         role = self.user["role"]
         if role == "student":
-            reports = self.all("""SELECT r.id,r.job,r.category,r.created,j.status,p.name
+            reports = self.all("""SELECT r.id,r.job,r.category,r.created,j.status,COALESCE(NULLIF(j.custom_place,''),p.name) name
                 FROM reports r JOIN jobs j ON j.id=r.job JOIN places p ON p.id=j.place
                 WHERE r.student=? ORDER BY r.id DESC""",(self.user["id"],))
             notices = self.all("SELECT * FROM notices WHERE recipient=? ORDER BY id DESC LIMIT 8",(self.user["id"],))
@@ -461,9 +555,17 @@ class Web(BaseHTTPRequestHandler):
         if not self.user["room"]:
             raise Problem("Bildirim oluşturmak için aktif bir oda ilişkisinin bulunması gerekir.",403)
         room = self.place(self.user["room"])
-        allowed = [room,*self.all(PLACE_QUERY+" WHERE p.common=1 AND p.building=? ORDER BY p.name",(room["building"],))]
-        inventory = self.all("SELECT id,code,name,place FROM assets WHERE place IN (" + ",".join("?" for _ in allowed)+") ORDER BY name",[p["id"] for p in allowed])
-        inner = select("Konum","place",[(p["id"],p["name"]) for p in allowed])
+        allowed = self.all(PLACE_QUERY+" WHERE p.building=? AND f.org=? ORDER BY p.common, p.name, p.floor",(room["building"],self.user["org"]))
+        inventory = self.all("SELECT id,code,name,place FROM assets WHERE org=? AND place IN (" + ",".join("?" for _ in allowed)+") ORDER BY name",[self.user["org"],*[p["id"] for p in allowed]])
+        inner = '<label>Konum<select name="place" required>'
+        for group, common in (("Odalar",0),("Ortak alanlar",1)):
+            inner += f'<optgroup label="{group}">'
+            for p in allowed:
+                if p["common"]==common:
+                    caption = f'{p["name"]} · {p["floor"]}. kat' if common and p["floor"].isdigit() and "kat" not in p["name"].lower() else p["name"]
+                    inner += f'<option value="{p["id"]}"{" selected" if p["id"]==room["id"] else ""}>{esc(caption)}</option>'
+            inner += '</optgroup>'
+        inner += '</select></label>'
         inner += '<label>Demirbaş (isteğe bağlı)<select name="asset"><option value="">Demirbaş seçmeden devam et</option>'
         inner += "".join(f'<option value="{a["id"]}" data-place="{a["place"]}">{esc(a["name"])} · {esc(a["code"])}</option>' for a in inventory)+"</select></label>"
         inner += choices("Kategori","category",CATEGORIES)+textarea("Açıklama","description","Sorun nerede ve ne zaman ortaya çıkıyor?",True)
@@ -483,8 +585,6 @@ class Web(BaseHTTPRequestHandler):
         if not self.user["room"]:
             raise Problem("Aktif oda ilişkisi gerekiyor.",403)
         place = self.place(number(data,"place"))
-        if not place["common"] and place["id"]!=self.user["room"]:
-            raise Problem("Yalnızca kendi odanızı veya binanızdaki ortak alanı seçebilirsiniz.",403)
         asset = number(data,"asset",True)
         if asset and self.asset(asset)["place"]!=place["id"]:
             raise Problem("Demirbaş seçilen konumda bulunmuyor.")
@@ -580,7 +680,7 @@ class Web(BaseHTTPRequestHandler):
         role = self.user["role"]
         if role=="manager" and j["status"] not in FINAL:
             techs = self.all("SELECT id,name FROM users WHERE role='tech' AND org=? AND building=? ORDER BY name",(j["org"],j["building"]))
-            assets = self.all("SELECT id,name,code FROM assets WHERE place=? ORDER BY name",(j["place"],))
+            assets = [] if j["custom_place"] else self.all("SELECT id,name,code FROM assets WHERE place=? ORDER BY name",(j["place"],))
             assign = select("Teknisyen","tech",[(t["id"],t["name"]) for t in techs],"Atanmamış",j["tech"])
             assign += choices("Öncelik","priority",PRIORITIES,j["priority"])
             assign += select("Demirbaş","asset",[(a["id"],a["name"]+" · "+a["code"]) for a in assets],"Bağlantı yok",j["asset"])
@@ -630,7 +730,7 @@ class Web(BaseHTTPRequestHandler):
                 technician = self.one("SELECT name FROM users WHERE id=? AND org=? AND building=? AND role='tech'",(tech,j["org"],j["building"]))
                 if tech and not technician:
                     raise Problem("Bu iş için yetkili teknisyen seçin.")
-                if asset and self.asset(asset)["place"]!=j["place"]:
+                if asset and (j["custom_place"] or self.asset(asset)["place"]!=j["place"]):
                     raise Problem("Demirbaş işin konumunda bulunmuyor.")
                 status = j["status"]
                 if tech!=j["tech"] and status!="Çözüm onayında":
@@ -645,7 +745,7 @@ class Web(BaseHTTPRequestHandler):
                 self.db.execute("UPDATE jobs SET status=?,reason=? WHERE id=?",(status,reason,key))
             elif action=="merge":
                 parent = self.job(number(data,"parent"))
-                if parent["id"]==key or parent["place"]!=j["place"] or parent["status"] in FINAL or parent["status"]=="Çözüm onayında":
+                if parent["id"]==key or ((parent["custom_place"].casefold()!=j["custom_place"].casefold()) or (not j["custom_place"] and parent["place"]!=j["place"]) or parent["building"]!=j["building"]) or parent["status"] in FINAL or parent["status"]=="Çözüm onayında":
                     raise Problem("Aynı konumda, işlem bekleyen farklı bir ana iş seçin.")
                 status,label,detail = "Mükerrer","Mükerrer",f'{j["status"]} → Mükerrer · Ana iş {ref("İŞ",parent["id"])}'
                 self.db.execute("UPDATE jobs SET status=?,parent=? WHERE id=?",(status,parent["id"],key))
